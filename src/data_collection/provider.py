@@ -98,12 +98,17 @@ class YahooFinanceProvider:
 
     def search(self, query, limit=10):
         """Search listed securities by company name or symbol."""
-        result, errors = self._call(
-            f"Searching for '{query}'",
-            lambda: self._yf.Search(
-                query, max_results=limit, news_count=0
-            ).quotes,
-        )
+        def run():
+            return self._yf.Search(query, max_results=limit, news_count=0).quotes
+
+        result, errors = self._call(f"Searching for '{query}'", run)
+        if not result:
+            # yfinance keeps every search response in an in-process cache
+            # (lru_cache on YfData.cache_get). In a long-running server one
+            # empty answer from Yahoo would otherwise stick until restart, so
+            # clear it and ask once more.
+            _clear_yfinance_cache(self._yf)
+            result, errors = self._call(f"Searching for '{query}'", run)
         if not result and errors and _looks_like_failure(errors):
             raise ProviderError(f"Searching for '{query}' failed: {errors[-1]}")
         return list(result or [])
@@ -167,6 +172,13 @@ class YahooFinanceProvider:
         profile = {key: info.get(key) for key in keys if info and info.get(key)}
         self._profiles[symbol] = profile
         return profile
+
+
+def _clear_yfinance_cache(yf_module):
+    try:
+        yf_module.data.YfData.cache_get.cache_clear()
+    except Exception:  # internal yfinance detail; never fatal
+        pass
 
 
 def _looks_like_failure(messages):

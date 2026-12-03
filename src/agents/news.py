@@ -219,7 +219,7 @@ def run(symbol, name, provider, use_google=True):
                                           if k != "other") + ".") if any(k != "other" for k in counts) else "")
     )
     data = {
-        "method": method, "articles": len(items), "relevant_articles": len(relevant),
+        "method": method, "days": NEWS_DAYS, "articles": len(items), "relevant_articles": len(relevant),
         "average_sentiment": round(avg, 3), "event_counts": counts,
         "headlines": [{"title": it["title"], "publisher": it["publisher"],
                        "published": it["published"].isoformat() if it["published"] else None,

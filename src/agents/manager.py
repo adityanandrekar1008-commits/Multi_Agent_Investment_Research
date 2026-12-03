@@ -255,7 +255,22 @@ def combine(state):
 
 
 def run_research(company, provider=None, output_root=None, use_google_news=True,
-                 distress_bundle=None):
+                 distress_bundle=None, on_step=None):
+    """Run the graph and return the research report.
+
+    on_step(node, update) is called as each node finishes (resolve, the three
+    agents, manager), for progress displays; without it the graph is invoked
+    in one call.
+    """
     graph = _compile(provider, output_root, use_google_news, distress_bundle)
-    final = graph.invoke({"input": " ".join(str(company or "").split())})
-    return final["report"]
+    state = {"input": " ".join(str(company or "").split())}
+    if on_step is None:
+        return graph.invoke(state)["report"]
+    report = None
+    for chunk in graph.stream(state, stream_mode="updates"):
+        for node, update in chunk.items():
+            update = update or {}
+            on_step(node, update)
+            if node == "manager":
+                report = update.get("report")
+    return report

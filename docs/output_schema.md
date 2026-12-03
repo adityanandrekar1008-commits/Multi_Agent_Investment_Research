@@ -195,7 +195,11 @@ is open).
 | `GET /health` | Status, whether the distress model is loaded, whether an LLM is available |
 | `GET /api/analyze?company=…` | `company_analysis/1.0` (about 3–6 s) |
 | `GET /api/research?company=…` | `research_report/1.0` (about 10–40 s: statements, prices, news) |
-| `GET /api/model` | Distress-model evaluation and top SHAP factors |
+| `GET /api/model` | Distress-model evaluation, top SHAP factors, and AUC of the model against the simple baselines |
+| `POST /api/jobs/research` | Starts a research run in the background (`{"company": "AAPL"}`, HTTP 202); poll `GET /api/jobs/{id}` for per-agent progress and the finished `research_report/1.0` |
+| `GET /api/search?q=…` | Listed companies matching the text: `{symbol, name, exchange, sector}` |
+| `GET /api/prices?symbol=…&period=1y` | Daily closes `[date, close]` for the company and its benchmark index |
+| `GET /api/reports…`, `GET/POST/DELETE /api/watchlist…` | Saved reports and the watchlist of the web app (see the README) |
 
 HTTP status codes follow the error table above (400, 404, 502, 500).
 
@@ -206,7 +210,7 @@ HTTP status codes follow the error table above (400, 404, 502, 500).
 | `company` | Symbol, name, exchange, sector, country, reporting currency, how the input was resolved |
 | `agents.quantitative_risk` | Rule-based risk flags, latest ratios, and `data.distress`: the distress model's score rank, whether the company is in distress now, and the top SHAP factors (`effect`: raises or lowers risk) |
 | `agents.market` | 1-year volatility, maximum drawdown, beta and correlation to the index, 3/6/12-month returns, return relative to the index, distance from the 52-week high and low, valuation (P/E, P/B, market cap) |
-| `agents.news` | Up to 25 recent headlines (45 days) with sentiment (−1 to 1), event type and relevance; method `claude` or `lexicon` |
+| `agents.news` | Up to 25 recent headlines (`data.days`, currently 45) with sentiment (−1 to 1), event type and relevance; method `claude` or `lexicon` |
 | `manager.attention_level` | `low` / `moderate` / `elevated` / `high`, set by the rule in `manager.attention_rule` |
 | `manager.key_findings` | All agent signals, highest severity first |
 | `manager.cross_checks` | Where agents agree or conflict (for example, the market shows stress that the financials do not yet show) |

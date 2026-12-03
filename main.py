@@ -34,7 +34,9 @@ Commands
       parallel (LangGraph); the Manager combines them.
 
   python main.py api
-      HTTP API for the FinTech app at http://127.0.0.1:8000 (docs at /docs)
+      The research web app and HTTP API at http://127.0.0.1:8000
+      (dashboard, company pages, compare, history; API docs at /docs).
+      Saved reports and the watchlist are kept in data/app.db.
 
   python main.py serve
       Local test page for `analyze` at http://127.0.0.1:8765
@@ -274,7 +276,13 @@ def cmd_api(args):
     import uvicorn
     from src.api.app import create_app
 
-    uvicorn.run(create_app(output_root=args.output_dir), host=args.host, port=args.port)
+    app = create_app(output_root=args.output_dir, db_path=args.db)
+    print(f"Research app: http://{args.host}:{args.port}  (API docs: /docs)")
+    if args.open:
+        import threading
+        import webbrowser
+        threading.Timer(1.5, webbrowser.open, [f"http://{args.host}:{args.port}"]).start()
+    uvicorn.run(app, host=args.host, port=args.port)
     return EXIT_OK
 
 
@@ -369,10 +377,14 @@ def build_parser():
     research.add_argument("--save", default=None, help="write the JSON report to this file")
     research.set_defaults(func=cmd_research)
 
-    api = sub.add_parser("api", help="HTTP API for the FinTech app (FastAPI)")
+    api = sub.add_parser("api", help="research web app and HTTP API (FastAPI)")
     api.add_argument("--host", default="127.0.0.1")
     api.add_argument("--port", type=int, default=8000)
     api.add_argument("--output-dir", type=Path, default=None)
+    api.add_argument("--db", type=Path, default=None,
+                     help="SQLite file for saved reports and the watchlist "
+                          "(default: data/app.db)")
+    api.add_argument("--open", action="store_true", help="open the app in the browser")
     api.set_defaults(func=cmd_api)
 
     serve = sub.add_parser("serve", help="local test page for analyze")

@@ -345,10 +345,56 @@ This responds to the team's request:
 
 The browser test went through FastAPI and returned HTTP 200.
 
+## Web application (2026-12-03)
+
+`python main.py api` now serves a complete web app at
+http://127.0.0.1:8000 as well as the API. It is plain HTML/CSS/JavaScript
+modules served by FastAPI, so there is no Node.js build and it still starts
+with one command. The original test page moved to `/test`.
+
+Added:
+- `src/api/store.py`: SQLite store (`data/app.db`, git-ignored) for every
+  successful report plus a watchlist.
+- `src/api/jobs.py`: background research jobs. `run_research(on_step=…)`
+  streams the LangGraph nodes, so the page shows each agent finishing.
+  Two workers; a second request for a company already running joins it.
+- `src/api/export.py`: Markdown export of saved research reports.
+- New endpoints: search, prices, jobs, saved reports, downloads, watchlist.
+- `src/web/app/`: dashboard, company page (six tabs), compare, history and
+  model pages. The charts are hand-written SVG: price against the index,
+  revenue/net income, margins, a SHAP driver chart, and model-against-baseline
+  AUC. Every chart has hover tooltips and a table or tiles with the same
+  numbers. Light and dark themes are included.
+
+Fixed along the way:
+- **yfinance search cache.** yfinance keeps every search response in an
+  in-process cache. In the long-running server, one empty answer from Yahoo
+  made "Infosys Limited" return "company not found" until restart, even
+  though the same lookup worked from the command line. `provider.search` now
+  clears that cache and retries once when a search comes back empty.
+- The News agent now reports its window (`data.days`, 45) so the page does not
+  hard-code it.
+
+**Browser check** (separate test database, server on port 8010):
+- RELIANCE.NS by suggestion, live progress, all six tabs: moderate attention,
+  matching the CLI.
+- TCS.NS researched from Compare, then shown side by side with Reliance.
+- "Infosys Limited" typed as a name resolves to INFY and the address bar
+  switches to `#/company/INFY`.
+- ZZZQXNOTREAL shows "Company not found".
+- Watchlist add and remove, Refresh (old report dimmed under a progress bar),
+  Markdown and JSON downloads, History, Model page.
+- Light and dark themes and a phone-width layout; no console errors on a
+  fresh load.
+
 ## Tests
 
-`python -m unittest discover -s tests -t .` runs 82 tests, all passing, in
-about 15 seconds with no network. Besides the list below, they cover the
+`python -m unittest discover -s tests -t .` runs 95 tests, all passing, in
+about 15 seconds with no network. The 13 web-app tests cover the store (save,
+list, latest, delete, headline numbers, watchlist), research jobs (per-step
+progress, joining a running job, unknown company, crash), the streamed graph,
+every new endpoint with a fake provider and a temporary database, the pages
+and static files, and the search-cache retry. Besides the list below, they cover the
 distress features, labels, folds and metrics, the Market and News agents,
 the attention and cross-check rules, the full LangGraph flow (ok, error and
 failing-agent cases, schema-validated), the FastAPI endpoints, and the

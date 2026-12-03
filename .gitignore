@@ -28,3 +28,7 @@ data/raw/sec_edgar/cache/
 # Large rebuildable distress data (python main.py distress)
 data/raw/sec_edgar/annual_panel.csv
 data/processed/distress_training_set.csv
+
+# Web app database: saved reports and watchlist (python main.py api)
+data/app.db
+data/app.db-journal

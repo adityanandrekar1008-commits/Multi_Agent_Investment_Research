@@ -180,7 +180,8 @@ class ApiTests(unittest.TestCase):
         from src.api.app import create_app
         self.tmp = tempfile.TemporaryDirectory()
         app = create_app(output_root=self.tmp.name, use_google_news=False,
-                         provider_factory=lambda: AgentProvider())
+                         provider_factory=lambda: AgentProvider(),
+                         db_path=os.path.join(self.tmp.name, "app.db"))
         self.client = TestClient(app)
 
     def tearDown(self):

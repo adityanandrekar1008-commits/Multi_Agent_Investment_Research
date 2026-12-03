@@ -25,7 +25,8 @@ python -m venv .venv
 | `.venv\Scripts\python main.py audit` | Data-quality audit of the committed datasets | `reports/data_quality_audit.md` / `.json` |
 | `.venv\Scripts\python main.py evaluate` | Model evaluation: baselines, time- and company-aware validation, permutation test (~20 s) | `reports/model_evaluation.md` / `.json` / `_predictions.csv` |
 | `.venv\Scripts\python main.py edgar` | SEC EDGAR history since ~2009 for the 7 US companies, cross-check with Yahoo, evaluation on next-quarter and year-over-year targets (needs `.env`, see below) | `data/raw/sec_edgar/quarterly/`, `reports/sec_edgar/` |
-| `.venv\Scripts\python main.py serve` | Local test page for `analyze` | http://127.0.0.1:8765 |
+| `.venv\Scripts\python main.py api` | **The research web app** (dashboard, company pages, compare, history) and the HTTP API | http://127.0.0.1:8000 (API docs at `/docs`) |
+| `.venv\Scripts\python main.py serve` | Original developer test page for `analyze` (also at `/test` in the web app) | http://127.0.0.1:8765 |
 | `.venv\Scripts\python -m unittest discover -s tests -t .` | Offline unit tests | — |
 
 For `edgar`, create a `.env` file in the project root (it is git-ignored).
@@ -71,7 +72,7 @@ company ─> resolve ─────┼─> Market Agent ───────�
 ```
 python main.py distress            # train/evaluate the distress model (downloads SEC frames once)
 python main.py research AAPL       # combined report on the command line
-python main.py api                 # HTTP API for the FinTech app: http://127.0.0.1:8000/docs
+python main.py api                 # web app + HTTP API: http://127.0.0.1:8000 (docs at /docs)
 ```
 
 Optional `.env` settings (git-ignored):
@@ -83,6 +84,46 @@ ANTHROPIC_API_KEY=sk-ant-...                               # optional: Claude ne
 
 Without an API key, the News Agent uses a keyword lexicon and the Manager a
 template summary; everything else is identical.
+
+## Web app
+
+```powershell
+.venv\Scripts\python main.py api --open      # http://127.0.0.1:8000
+```
+
+One command starts the app and the API; there is no separate front-end
+build and no Node.js. The pages are plain HTML, CSS and JavaScript modules
+in `src/web/app/`, served by FastAPI.
+
+| Page | What it shows |
+|---|---|
+| Dashboard | Search with suggestions as you type, the watchlist with each company's attention level and key numbers, recent reports, system status |
+| Company | Latest saved report, or a new research run with live progress for each agent. Tabs: **Overview** (manager summary, key findings, agreement/conflict, agent cards), **Financials** (revenue and net-income chart, margin chart, quarterly table), **Risk** (rule-based flags, distress model with a SHAP chart, the experimental revenue-decline signal clearly labelled), **Market** (price against the Nifty 50 or S&P 500, 6M–5Y, returns, volatility, beta, valuation), **News** (headlines with tone and event type), **Data quality**. Buttons to watch, refresh, download Markdown/JSON and print. |
+| Compare | 2–4 companies side by side, plus their share prices indexed to 100; companies without a report are researched first |
+| History | Every saved report: open, download, delete |
+| Model | How the distress model was evaluated against simple rules, what it relies on, caveats |
+
+Reports and the watchlist are saved in `data/app.db` (SQLite, git-ignored;
+`--db` chooses another file). A research run that is already saved opens
+instantly; **Refresh** runs the agents again with fresh data. Light and dark
+themes follow the system setting (toggle in the header). Press `/` to jump to
+the search box.
+
+API endpoints added for the app (all listed at `/docs`):
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/jobs/research` `{"company": "TCS.NS"}` | Start a research run in the background (202); returns a job id |
+| `GET /api/jobs/{id}` | Progress per step (resolve, three agents, manager) and the report when done |
+| `GET /api/search?q=reliance` | Listed companies matching the text (for suggestions) |
+| `GET /api/prices?symbol=TCS.NS&period=1y` | Daily closes for the company and its index (`6mo`, `1y`, `2y`, `5y`) |
+| `GET /api/reports`, `/api/reports/latest?symbol=`, `/api/reports/{id}` | Saved reports (list, latest for a company, one report) |
+| `GET /api/reports/{id}/download?format=md\|json` | Download a saved report |
+| `DELETE /api/reports/{id}` | Delete a saved report |
+| `GET/POST /api/watchlist`, `DELETE /api/watchlist/{symbol}` | The watchlist |
+
+`GET /api/analyze` and `GET /api/research` work as before and now also save
+their result.
 
 ## Output for the FinTech app
 
